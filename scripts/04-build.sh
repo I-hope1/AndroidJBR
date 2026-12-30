@@ -29,9 +29,9 @@ start=$(date +%s)
   # The wrappers and -L dummy_libs are already recorded in spec.gmk, so a
   # plain make is enough; the env vars are only here to shield against stray
   # user environment leaking into the build.
+  # OpenJDK's build system refuses `make -j`; it derives parallelism from JOBS.
   env -u CFLAGS -u CXXFLAGS -u LDFLAGS \
     ANDROID_BUILD=1 \
-    # OpenJDK's build system refuses `make -j`; it derives parallelism from JOBS.
     make JOBS="$JOBS" "${target_args[@]}"
 ) > "$BUILD_LOG" 2>&1 || {
   warn "build failed after $(( $(date +%s) - start ))s"
