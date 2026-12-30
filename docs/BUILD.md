@@ -219,6 +219,23 @@ make images JOBS=2        # scripts/04-build.sh
 
 产物：`build/linux-aarch64-server-release/images/jdk/`。
 
+### 编译缓存
+
+托管工作流默认开启 `ccache`，每份缓存上限为 1 GiB。JBR 版本线、补丁变体和工具链
+分别隔离。修改补丁或切换 JBR 提交后，工作流可以恢复同组的旧缓存，由 ccache
+逐个判断编译输入能否复用。6 组外部依赖分别按版本或提交和相关构建输入匹配，
+不回退到旧版本。已有 Pojav 检出若与 `POJAV_PIN` 不同，脚本会停止并保留现场。
+可将 `POJAV_BUILD` 指向新目录重新获取。
+
+自托管工作流默认关闭编译缓存。安装 ccache 后勾选同名选项即可使用本机缓存。
+本地可运行 `USE_CCACHE=1 ./scripts/build.sh`，或设置 `USE_CCACHE=0` 关闭。
+从旧版脚本升级并跳过工具链准备时，先运行一次 `./scripts/setup-toolchain.sh`
+更新 Clang 包装脚本。缓存仅用于目标编译，链接仍直接运行 Clang。
+工作流显示 `ccache --show-stats`，自托管统计可能包含此前构建。
+
+运行 `bash tests/cache-smoke.sh` 可离线检查缓存隔离、C/C++ 重复编译命中及头文件
+变更后的失效行为。需要 Clang 18、主机 C++ 编译器和 ccache 4。
+
 ## 7. 打包（jlink → Pojav 可导入的 JRE）
 
 `scripts/05-package-jre.sh` 的步骤：

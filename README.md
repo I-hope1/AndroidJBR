@@ -156,8 +156,8 @@ CI 生成的包名以 `-baseline.tar.xz` 或 `-runtime.tar.xz` 结尾。构建�
 
 托管构建实测（4 vCPU、冷缓存、含依赖下载与全部编译到 artifact 上传）：
 **JBR 21 = 11 分钟**（PCH 默认开启）、**JBR 25 = 18–25 分钟**（PCH 关闭，
-且与另一条 line 并行时更慢）。依赖（NDK / Temurin / freetype / elf-cleaner /
-头文件）走 `actions/cache`。CI 构建产物与 Release 包文件清单一致，字节不同属正常
+且与另一条 line 并行时更慢）。托管构建按依赖分别缓存 NDK、Temurin、FreeType、CUPS、elf-cleaner 和 Pojav，
+默认开启 ccache。自托管构建可勾选 `ccache` 复用本机缓存。CI 构建产物与 Release 包文件清单一致，字节不同属正常
 （宿主编译器/路径差异）。
 CI 产物与本地发布的 tar.xz **字节不同但结构一致**（宿主编译器/路径差异；
 `release` 里 `JAVA_RUNTIME_VERSION` 带构建机名后缀），校验方式同 `docs/DEVICE-TEST.md`。

@@ -26,6 +26,10 @@ on:
         type: choice
         options: ["21", "25"]
         default: "25"
+      ccache:
+        description: Cache C/C++ compilation (requires ccache on the runner)
+        type: boolean
+        default: true
       jobs:
         description: "Parallel make jobs (JOBS)"
         required: false
@@ -51,8 +55,11 @@ jobs:
         variant: ${{ fromJSON(inputs.jbr == '25' && '["baseline","runtime"]' || '["baseline"]') }}
     env:
       JBR_LINE: ${{ inputs.jbr }}
+      USE_CCACHE: ${{ inputs.ccache && '1' || '0' }}
       JOBS: ${{ inputs.jobs }}
       RUNTIME_PATCHES: ${{ matrix.variant == 'runtime' && '1' || '0' }}
+      CCACHE_DIR: ${{ github.workspace }}/work/ccache
+      CCACHE_MAXSIZE: 1G
       # apt's clang-18 has ld.lld next to the llvm bin dir; the generated
       # wrappers put this on PATH so `-fuse-ld=lld` resolves.
       LLD_BIN: /usr/lib/llvm-18/bin
@@ -63,27 +70,60 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            build-essential make autoconf m4 zip unzip file \
+            build-essential ccache make autoconf m4 zip unzip file \
             clang-18 lld-18 llvm-18 libclang-18-dev cmake xz-utils git curl \
             libfontconfig1-dev libx11-dev libxext-dev libxrender-dev \
             libxrandr-dev libxi-dev libxtst-dev libxt-dev
           clang-18 --version | head -1
           autoconf --version | head -1
 
-      - name: Cache NDK / boot JDK / freetype / elf-cleaner
+      - name: Resolve dependency versions and compiler inputs
+        id: keys
+        run: bash .github/scripts/cache-keys.sh >> "$GITHUB_OUTPUT"
+
+      - name: Cache Android NDK
         uses: actions/cache@v6
         with:
-          path: |
-            work/android-ndk-r27c
-            work/jdk-21.0.13+9
-            work/jdk-25.0.5+8
-            work/freetype-2.10.0
-            work/termux-elf-cleaner
-            work/bin
-            work/android-openjdk-build-multiarch
-          key: deps-${{ runner.os }}-jbr${{ inputs.jbr }}-ndk27c-${{ hashFiles('scripts/env.sh') }}
-          restore-keys: |
-            deps-${{ runner.os }}-jbr${{ inputs.jbr }}-
+          path: ${{ steps.keys.outputs.ndk_path }}
+          key: ${{ steps.keys.outputs.ndk_key }}
+
+      - name: Cache boot JDK
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.keys.outputs.jdk_path }}
+          key: ${{ steps.keys.outputs.jdk_key }}
+
+      - name: Cache CUPS headers
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.keys.outputs.cups_path }}
+          key: ${{ steps.keys.outputs.cups_key }}
+
+      - name: Cache FreeType installation
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.keys.outputs.ft_path }}
+          key: ${{ steps.keys.outputs.ft_key }}
+
+      - name: Cache ELF cleaner binary
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.keys.outputs.elf_path }}
+          key: ${{ steps.keys.outputs.elf_key }}
+
+      - name: Cache Pojav overrides
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.keys.outputs.pojav_path }}
+          key: ${{ steps.keys.outputs.pojav_key }}
+
+      - name: Cache compiled objects
+        if: inputs.ccache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.keys.outputs.cc_key }}
+          restore-keys: ${{ steps.keys.outputs.cc_prefix }}
 
       - name: Build, verify and upload JRE
         uses: ./.github/actions/build-jre

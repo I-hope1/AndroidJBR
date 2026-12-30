@@ -10,6 +10,10 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check ccache
+      if: env.USE_CCACHE == '1'
+      shell: bash
+      run: ccache --version
     - name: Fetch dependencies
       shell: bash
       run: ./scripts/fetch-deps.sh
@@ -50,6 +54,10 @@ runs:
           out/SHA256SUMS.txt
         if-no-files-found: error
         retention-days: 14
+    - name: Report compiler cache statistics
+      if: always() && env.USE_CCACHE == '1'
+      shell: bash
+      run: ccache --show-stats
     - name: Upload failure logs
       if: failure()
       uses: actions/upload-artifact@v7

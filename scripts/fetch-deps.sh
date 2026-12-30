@@ -62,17 +62,16 @@ if [ ! -d "$CUPS_SRC" ]; then
 fi
 
 # --- PojavLauncher build repo: jre_override (fonts, fontconfig, dummy awt) -
-if [ ! -d "$POJAV_BUILD/.git" ]; then
-  need_cmd git
-  info "cloning PojavLauncher build repo ($POJAV_BRANCH)"
+need_cmd git
+if [[ ! -d "$POJAV_BUILD/.git" ]]; then
   git clone --quiet --depth 1 --branch "$POJAV_BRANCH" "$POJAV_REPO" "$POJAV_BUILD"
-  got=$(git -C "$POJAV_BUILD" rev-parse HEAD)
-  if [ "$got" = "$POJAV_PIN" ]; then
-    info "pojav build repo at pinned commit"
-  else
-    warn "pojav build repo is at $got, expected $POJAV_PIN (override POJAV_PIN if intentional)"
+  if [[ $(git -C "$POJAV_BUILD" rev-parse HEAD) != "$POJAV_PIN" ]]; then
+    git -C "$POJAV_BUILD" fetch --quiet --depth 1 origin "$POJAV_PIN"
+    git -C "$POJAV_BUILD" checkout --quiet --detach "$POJAV_PIN"
   fi
 fi
+[[ $(git -C "$POJAV_BUILD" rev-parse HEAD) == "$POJAV_PIN" ]] ||
+  die "Pojav checkout does not match $POJAV_PIN; check POJAV_BUILD or POJAV_PIN"
 [ -d "$POJAV_BUILD/jre_override/lib" ] || die "jre_override missing under $POJAV_BUILD"
 
 # --- bionic sysroot extras: fontconfig / X11 headers -----------------------
@@ -110,7 +109,7 @@ fi
 info "fontconfig/X11 headers synced into the NDK sysroot"
 
 # --- termux-elf-cleaner (built by setup-toolchain.sh) ---------------------
-if [ ! -d "$WORK/termux-elf-cleaner/.git" ]; then
+if [[ ! -x "$ELFC" && ! -d "$WORK/termux-elf-cleaner/.git" ]]; then
   need_cmd git
   info "cloning termux-elf-cleaner"
   git clone --quiet "$ELFC_REPO" "$WORK/termux-elf-cleaner"

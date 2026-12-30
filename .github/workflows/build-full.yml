@@ -18,6 +18,10 @@ on:
         type: choice
         options: ["21", "25"]
         default: "21"
+      ccache:
+        description: Cache C/C++ compilation (requires ccache on the runner)
+        type: boolean
+        default: false
       jobs:
         description: "Parallel make jobs (JOBS)"
         required: false
@@ -41,6 +45,7 @@ jobs:
         variant: ${{ fromJSON(inputs.jbr == '25' && '["baseline","runtime"]' || '["baseline"]') }}
     env:
       JBR_LINE: ${{ inputs.jbr }}
+      USE_CCACHE: ${{ inputs.ccache && '1' || '0' }}
       JOBS: ${{ inputs.jobs }}
       RUNTIME_PATCHES: ${{ matrix.variant == 'runtime' && '1' || '0' }}
     steps:

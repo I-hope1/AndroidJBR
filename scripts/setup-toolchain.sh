@@ -18,6 +18,7 @@ source "$_script_dir/lib.sh"
 need_cmd make
 require_jbr_line
 need_cmd sha256sum
+if [[ ${USE_CCACHE:-0} == 1 ]]; then need_cmd ccache "install ccache or set USE_CCACHE=0"; fi
 
 print_summary
 require_toolchain

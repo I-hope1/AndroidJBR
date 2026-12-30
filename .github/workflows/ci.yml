@@ -87,6 +87,14 @@ jobs:
       - name: Offline build and package smoke tests
         run: bash tests/build-package-smoke.sh
 
+      - name: Check cache keys and cross-compile C and C++ twice
+        run: |
+          if ! command -v ccache || ! command -v clang-18; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ccache clang-18
+          fi
+          bash tests/cache-smoke.sh
+
       - name: Help output works without any dependencies
         run: ./scripts/build.sh --help
 
