@@ -18,6 +18,7 @@ fixture() {
   # Exercise the marker check with a large strings stream under pipefail.
   awk 'BEGIN { for (i = 0; i < 30000; i++) print "fixture-string-" i }' >> "$d/jbr/build/images/jdk/lib/server/libjvm.so"
   printf '\177ELFjava\n' > "$d/jbr/build/images/jdk/bin/java"
+  chmod +x "$d/jbr/build/images/jdk/bin/java"
   printf '\177ELFfreetype\n' > "$d/ft/lib/libfreetype.so"
   printf 'overlay\n' > "$d/pojav/jre_override/lib/override.txt"
   cat > "$d/bin/make" <<'MOCK'
@@ -29,7 +30,11 @@ printf '%s\n' "$*" > "$FIXTURE/make-args"
 MOCK
   cat > "$d/bin/file" <<'MOCK'
 #!/usr/bin/env bash
-printf '%s: ELF 64-bit LSB, ARM aarch64\n' "$1"
+if grep -aq wrong-arch "${!#}"; then
+  echo 'ELF 64-bit LSB shared object, x86-64'
+else
+  echo 'ELF 64-bit LSB shared object, ARM aarch64'
+fi
 MOCK
   cat > "$d/bin/readelf" <<'MOCK'
 #!/usr/bin/env bash
@@ -59,6 +64,9 @@ mkdir -p "$output/lib/server" "$output/bin"
 cp "${modules%/jmods}/lib/server/libjvm.so" "$output/lib/server/"
 cp "${modules%/jmods}/bin/java" "$output/bin/"
 cp "$release" "$output/release"
+for lib in java jli instrument; do
+  printf 'mock library\n' > "$output/lib/lib$lib.so"
+done
 printf '\177ELFaux\n' > "$output/lib/aux with spaces.so"
 printf 'xxELF-not-at-start\n' > "$output/lib/not-elf.txt"
 printf '\177E\000LF\n' > "$output/lib/nul-not-elf.txt"
@@ -85,7 +93,7 @@ run_driver() {
     FREETYPE_PREFIX="$d/ft" POJAV_BUILD="$d/pojav" BOOT_JDK="$d/boot" \
     ELFC="$d/bin/elf-cleaner" HOST_STRIP="$d/bin/strip" JOBS=3 \
     CFLAGS=synthetic-c CXXFLAGS=synthetic-cxx LDFLAGS=synthetic-ld \
-    bash "$repo/scripts/$script" "$@"
+    JBR_LINE="${test_line:-21}" JRE_VARIANT="${test_variant:-baseline}" "$repo/scripts/$script" "$@"
 }
 
 build_case() {
@@ -110,12 +118,48 @@ package_case() {
   [[ $(cat "$d/jlink-source") == "$image/jmods" && ! -e "$d/out/stage-jdk" ]] || return 1
   [[ $(sort "$d/cleaned-files") == $'bin/java\nlib/aux with spaces.so\nlib/libfreetype.so\nlib/server/libjvm.so' ]] || return 1
   ( cd "$d/out" && sha256sum -c SHA256SUMS.txt ) || return 1
+  run_driver "$d" verify-jre.sh || return 1
   mkdir "$d/extract"
   tar -xJf "$d/out/"*.tar.xz -C "$d/extract" || return 1
   cmp "$image/release" "$d/extract/release" || return 1
   cmp "$d/ft/lib/libfreetype.so" "$d/extract/lib/libfreetype.so" || return 1
   cmp "$d/pojav/jre_override/lib/override.txt" "$d/extract/lib/override.txt" || return 1
   cmp "$image/lib/server/libjvm.so" "$d/extract/lib/server/libjvm.so"
+}
+
+verify_case() {
+  local d="$root/verify" test_line=25 test_variant=runtime
+  fixture "$d"
+  local release="$d/jbr/build/images/jdk/release"
+  # Valid checksum and filename, but fixture still targets Java 21.
+  run_driver "$d" 05-package-jre.sh > "$d/package.log" 2>&1 || return 1
+  if run_driver "$d" verify-jre.sh 2>/dev/null; then return 1; fi
+  sed -i 's/21.0.11/25.0.5/' "$release"
+  run_driver "$d" 05-package-jre.sh > "$d/package.log" 2>&1 || return 1
+  run_driver "$d" verify-jre.sh || return 1
+  local archives=("$d/out"/jre25-*-runtime.tar.xz)
+  [[ -f ${archives[0]} ]] || return 1
+  cp "${archives[0]}" "$d/original.tar.xz" || return 1
+  mkdir "$d/unpacked"
+  tar -xJf "${archives[0]}" -C "$d/unpacked" || return 1
+  echo invalid > "$d/out/SHA256SUMS.txt"
+  if run_driver "$d" verify-jre.sh 2>/dev/null; then return 1; fi
+  local fault
+  for fault in arch permission library elf; do
+    case $fault in
+      arch) sed -i 's/aarch64/x86_64/' "$d/unpacked/release" ;;
+      permission) chmod -x "$d/unpacked/bin/java" ;;
+      library) rm "$d/unpacked/lib/libinstrument.so" ;;
+      elf) echo wrong-arch > "$d/unpacked/lib/server/libjvm.so" ;;
+    esac
+    (cd "$d/out" && tar -cJf "${archives[0]}" -C "$d/unpacked" . &&
+      sha256sum jre*.tar.xz > SHA256SUMS.txt) || return 1
+    if run_driver "$d" verify-jre.sh 2>/dev/null; then
+      echo "verifier accepted $fault failure"
+      return 1
+    fi
+    tar -xJf "$d/original.tar.xz" -C "$d/unpacked" || return 1
+  done
 }
 
 cleaner_failure_case() {
@@ -129,7 +173,7 @@ cleaner_failure_case() {
 }
 
 failed=0
-for test in build_case package_case cleaner_failure_case; do
+for test in build_case package_case verify_case cleaner_failure_case; do
   if "$test"; then printf 'PASS %s\n' "$test"; else printf 'FAIL %s\n' "$test"; failed=$((failed + 1)); fi
 done
 ((failed == 0))

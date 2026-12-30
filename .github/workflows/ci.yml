@@ -26,6 +26,9 @@ jobs:
         # + P0/P1/P2 DCEVM patches (the runtime layer currently exists for JBR
         # 25 only, so for JBR 21 both variants resolve to the same series).
         runtime: ["1", "0"]
+        exclude:
+          - line: "21"
+            runtime: "1"
     env:
       JBR_LINE: ${{ matrix.line }}
       RUNTIME_PATCHES: ${{ matrix.runtime }}
@@ -66,11 +69,23 @@ jobs:
         run: shellcheck --severity=error --external-sources scripts/*.sh
 
   scripts-static:
-    name: scripts fail fast with clear errors
+    name: script permissions, error handling and packaging
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check executable permissions
+        run: |
+          for script in scripts/*.sh; do
+            test -x "$script" || {
+              echo "::error file=$script::Missing executable permission"
+              exit 1
+            }
+          done
+
+      - name: Offline build and package smoke tests
+        run: bash tests/build-package-smoke.sh
 
       - name: Help output works without any dependencies
         run: ./scripts/build.sh --help

@@ -333,8 +333,9 @@ JBR 25 目前只做到补丁级验证。若失败，先确认 `./scripts/check-p
 不会：源码树、build 目录、日志、产物名都带 line/版本（`$WORK/JetBrainsRuntime-<line>`、
 `$WORK/build-jbr<line>.log`、`jre<21|25>-...`）。共享的只有 NDK/freetype/elf-cleaner。
 
-**Q: CI 为什么只校验补丁？**
-完整构建需要 ~1 小时 + 数 GB 磁盘 + NDK/boot JDK，不适合 GitHub 托管 runner。
-`.github/workflows/ci.yml` 只做补丁应用校验（5 秒级）；完整构建放在
-`.github/workflows/build-full.yml`，用 `workflow_dispatch` 在自托管 arm64
-runner 上跑，产物作为 artifact 上传。
+**Q: 每次推送都会编译完整 JRE 吗？**
+推送到 main 或提交 PR 时，`ci.yml` 检查补丁、脚本权限和错误处理，运行 ShellCheck
+及离线构建打包测试（本地运行 `bash tests/build-package-smoke.sh`）。
+完整编译由 `build-hosted.yml` 或 `build-full.yml` 手动触发。
+本地可用 `JBR_LINE=21 ./scripts/verify-jre.sh` 验证产物，将 `21` 换成 `25` 可检查 JBR 25。
+`OUT` 目录需包含一个 JRE 压缩包和对应的 `SHA256SUMS.txt`。

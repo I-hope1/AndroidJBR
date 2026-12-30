@@ -25,7 +25,7 @@ IMAGES="$BUILD_DIR/images/jdk"
 require_jbr_line
 STAGE_JRE="$OUT/stage-jre"
 STAMP=$(date +%Y%m%d)
-TARBALL="$OUT/jre${JDK_MAJOR}-jbr-android-${TARGET_SHORT}-${STAMP}.tar.xz"
+TARBALL="$OUT/jre${JDK_MAJOR}-jbr-android-${TARGET_SHORT}-${STAMP}${JRE_VARIANT:+-$JRE_VARIANT}.tar.xz"
 
 need_cmd tar; need_cmd sha256sum; need_cmd readelf; need_cmd file
 need_cmd xz

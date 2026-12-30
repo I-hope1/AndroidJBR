@@ -146,9 +146,13 @@ BOOT_JDK=/opt/jdk-21.0.13+9 \
 
 | workflow | 触发 | 内容 |
 |---|---|---|
-| `ci.yml` | push / PR | 两条 line 的补丁校验（~15s）+ shellcheck + 脚本 fail-fast |
+| `ci.yml` | push / PR | JBR 21 baseline 和 JBR 25 两个变体的补丁校验、ShellCheck、脚本权限、错误处理及离线打包测试 |
 | `build-hosted.yml` | 手动 dispatch | **GitHub 托管 runner（ubuntu-24.04 / x86_64）完整构建**，产物作为 artifact 上传。两条 line 均已验证：JBR 21 ✅ 11 分钟（run [43582356196](https://github.com/I-hope1/AndroidJBR/actions/runs/43582356196)）、JBR 25 ✅ 25 分钟（run [43582363094](https://github.com/I-hope1/AndroidJBR/actions/runs/43582363094)），artifact 约 29–30 MB |
 | `build-full.yml` | 手动 dispatch | 自托管 arm64 runner 完整构建（需要自备 runner） |
+
+两种完整构建都会校验归档的 SHA-256、Java 主版本、架构、启动器权限和必要动态库。
+CI 生成的包名以 `-baseline.tar.xz` 或 `-runtime.tar.xz` 结尾。构建失败时，
+已有的工具链、配置、编译和 jlink 日志会作为 artifact 保留 7 天。
 
 托管构建实测（4 vCPU、冷缓存、含依赖下载与全部编译到 artifact 上传）：
 **JBR 21 = 11 分钟**（PCH 默认开启）、**JBR 25 = 18–25 分钟**（PCH 关闭，

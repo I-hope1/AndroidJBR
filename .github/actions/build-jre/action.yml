@@ -1,0 +1,65 @@
+name: Build and verify Android JRE
+description: Run the build stages and upload the verified JRE or failure logs.
+inputs:
+  variant:
+    description: Patch variant (baseline or runtime)
+    required: true
+  clean:
+    description: Run make clean before building images
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Fetch dependencies
+      shell: bash
+      run: ./scripts/fetch-deps.sh
+    - name: Prepare toolchain
+      shell: bash
+      run: ./scripts/setup-toolchain.sh
+    - name: Clone JBR
+      shell: bash
+      run: ./scripts/01-clone-jbr.sh
+    - name: Apply patches
+      shell: bash
+      run: ./scripts/02-apply-patches.sh
+    - name: Configure
+      shell: bash
+      run: ./scripts/03-configure.sh
+    - name: Build images
+      shell: bash
+      env:
+        CLEAN: ${{ inputs.clean }}
+      run: |
+        args=()
+        if [[ "$CLEAN" == true ]]; then args+=(--clean); fi
+        ./scripts/04-build.sh "${args[@]}"
+    - name: Package JRE
+      shell: bash
+      env:
+        JRE_VARIANT: ${{ inputs.variant }}
+      run: ./scripts/05-package-jre.sh
+    - name: Verify artifact
+      shell: bash
+      run: ./scripts/verify-jre.sh
+    - name: Upload JRE artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: jre${{ env.JBR_LINE }}-jbr-android-${{ github.run_number }}-${{ inputs.variant }}
+        path: |
+          out/jre*-jbr-android-arm64-*.tar.xz
+          out/SHA256SUMS.txt
+        if-no-files-found: error
+        retention-days: 14
+    - name: Upload failure logs
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: logs-jbr${{ env.JBR_LINE }}-${{ inputs.variant }}-${{ github.run_attempt }}
+        path: |
+          work/configure-jbr${{ env.JBR_LINE }}.log
+          work/build-jbr${{ env.JBR_LINE }}.log
+          work/jlink.log
+          work/freetype-*.log
+          work/elfc-cmake.log
+        if-no-files-found: ignore
+        retention-days: 7

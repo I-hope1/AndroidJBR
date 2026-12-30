@@ -85,24 +85,7 @@ jobs:
           restore-keys: |
             deps-${{ runner.os }}-jbr${{ inputs.jbr }}-
 
-      - name: Build and package
-        run: ./scripts/build.sh --jbr "$JBR_LINE"
-
-      - name: Verify artifact
-        run: |
-          ls -lh out/*.tar.xz out/SHA256SUMS.txt
-          ( cd out && sha256sum -c SHA256SUMS.txt )
-          mkdir -p /tmp/jre-check
-          tar -xJf out/jre*-jbr-android-arm64-*.tar.xz -C /tmp/jre-check
-          file /tmp/jre-check/lib/server/libjvm.so | grep -q 'ARM aarch64'
-          grep -E '^(JAVA_VERSION|OS_ARCH)=' /tmp/jre-check/release
-
-      - name: Upload JRE artifact
-        uses: actions/upload-artifact@v7
+      - name: Build, verify and upload JRE
+        uses: ./.github/actions/build-jre
         with:
-          name: jre${{ inputs.jbr }}-jbr-android-${{ github.run_number }}-${{ matrix.variant }}
-          path: |
-            out/jre*-jbr-android-arm64-*.tar.xz
-            out/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
+          variant: ${{ matrix.variant }}
