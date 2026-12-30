@@ -57,3 +57,21 @@ for lang in c cpp; do
   echo "PASS $lang cache hit, header invalidation and opt-out"
 done
 ccache --show-stats
+
+# Reuse the populated cache, as the next Actions run would.
+export GITHUB_STEP_SUMMARY="$root/summary" BUILD_START=$(date +%s)
+export JRE_VARIANT=baseline IMAGE_SECONDS=189 VERIFY_RESULT=success
+summary="$ANDROIDJBR_HOME/.github/scripts/build-summary.sh"
+bash "$summary" >/dev/null
+grep -F '33.33% (2 / 6)' "$GITHUB_STEP_SUMMARY"
+grep -F '00:03:09' "$GITHUB_STEP_SUMMARY"
+ccache --zero-stats
+bash "$summary" >/dev/null
+grep -F 'N/A (no cacheable calls)' "$GITHUB_STEP_SUMMARY"
+"$WRAP_CXX" "${args[@]}"
+bash "$summary" >/dev/null
+grep -F '100.00% (1 / 1)' "$GITHUB_STEP_SUMMARY"
+USE_CCACHE=0 IMAGE_SECONDS='' VERIFY_RESULT=skipped bash "$summary"
+grep -F 'Disabled' "$GITHUB_STEP_SUMMARY"
+grep -F 'Not run' "$GITHUB_STEP_SUMMARY"
+echo 'PASS per-build ccache statistics and job summary'

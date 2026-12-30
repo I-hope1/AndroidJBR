@@ -10,10 +10,15 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Check ccache
-      if: env.USE_CCACHE == '1'
+    - name: Start build timer and reset ccache counters
+      id: start
       shell: bash
-      run: ccache --version
+      run: |
+        if [[ "$USE_CCACHE" == 1 ]]; then
+          ccache --version
+          ccache --zero-stats
+        fi
+        echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
     - name: Fetch dependencies
       shell: bash
       run: ./scripts/fetch-deps.sh
@@ -30,12 +35,15 @@ runs:
       shell: bash
       run: ./scripts/03-configure.sh
     - name: Build images
+      id: images
       shell: bash
       env:
         CLEAN: ${{ inputs.clean }}
       run: |
         args=()
         if [[ "$CLEAN" == true ]]; then args+=(--clean); fi
+        SECONDS=0
+        trap 'echo "elapsed=$SECONDS" >> "$GITHUB_OUTPUT"' EXIT
         ./scripts/04-build.sh "${args[@]}"
     - name: Package JRE
       shell: bash
@@ -43,8 +51,18 @@ runs:
         JRE_VARIANT: ${{ inputs.variant }}
       run: ./scripts/05-package-jre.sh
     - name: Verify artifact
+      id: verify
       shell: bash
       run: ./scripts/verify-jre.sh
+    - name: Summarize build time and ccache hits
+      if: always() && steps.start.outcome == 'success'
+      shell: bash
+      env:
+        JRE_VARIANT: ${{ inputs.variant }}
+        BUILD_START: ${{ steps.start.outputs.epoch }}
+        IMAGE_SECONDS: ${{ steps.images.outputs.elapsed }}
+        VERIFY_RESULT: ${{ steps.verify.outcome }}
+      run: bash .github/scripts/build-summary.sh
     - name: Upload JRE artifact
       uses: actions/upload-artifact@v7
       with:
@@ -54,10 +72,6 @@ runs:
           out/SHA256SUMS.txt
         if-no-files-found: error
         retention-days: 14
-    - name: Report compiler cache statistics
-      if: always() && env.USE_CCACHE == '1'
-      shell: bash
-      run: ccache --show-stats
     - name: Upload failure logs
       if: failure()
       uses: actions/upload-artifact@v7

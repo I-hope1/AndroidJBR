@@ -46,6 +46,8 @@ jobs:
     env:
       JBR_LINE: ${{ inputs.jbr }}
       USE_CCACHE: ${{ inputs.ccache && '1' || '0' }}
+      # Keep counters separate from other variants and the runner user's builds.
+      CCACHE_DIR: ${{ github.workspace }}/../.androidjbr-ccache/${{ inputs.jbr }}/${{ matrix.variant }}
       JOBS: ${{ inputs.jobs }}
       RUNTIME_PATCHES: ${{ matrix.variant == 'runtime' && '1' || '0' }}
     steps:

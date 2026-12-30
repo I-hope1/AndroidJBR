@@ -231,7 +231,11 @@ make images JOBS=2        # scripts/04-build.sh
 本地可运行 `USE_CCACHE=1 ./scripts/build.sh`，或设置 `USE_CCACHE=0` 关闭。
 从旧版脚本升级并跳过工具链准备时，先运行一次 `./scripts/setup-toolchain.sh`
 更新 Clang 包装脚本。缓存仅用于目标编译，链接仍直接运行 Clang。
-工作流显示 `ccache --show-stats`，自托管统计可能包含此前构建。
+启用缓存时，两个工作流都在获取依赖前执行 `ccache --zero-stats`，保留编译对象。
+自托管 runner 在仓库检出目录的上一级使用专用的 `.androidjbr-ccache/<版本>/<变体>`
+目录，首次使用时需重新预热。Job Summary 分别显示获取依赖到产物验证的耗时、
+`make images` 阶段耗时和本轮 ccache 命中数、可缓存调用数及命中率。
+计时不含 runner 准备、Actions 缓存恢复和产物上传。
 
 运行 `bash tests/cache-smoke.sh` 可离线检查缓存隔离、C/C++ 重复编译命中及头文件
 变更后的失效行为。需要 Clang 18、主机 C++ 编译器和 ccache 4。
