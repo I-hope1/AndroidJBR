@@ -223,14 +223,14 @@ make images JOBS=2        # scripts/04-build.sh
 
 `scripts/05-package-jre.sh` 的步骤：
 
-1. 复制 `images/jdk` 到暂存目录，并把交叉编译的 `libfreetype.so` 放进 `lib/`；
+1. 直接只读使用 `images/jdk` 的 `jmods/` 与 `release`，不再复制整棵 JDK；
 2. 用 **宿主 boot JDK 的 jlink**（JRE 的 jmods 是平台无关的）按
    `scripts/pojav-modules.txt` 的模块清单生成运行时：
    `--no-man-pages --no-header-files --release-info --compress=0
     --strip-native-debug-symbols=exclude-debuginfo-files:objcopy=llvm-objcopy`；
-3. 覆盖 Pojav 的 `jre_override/lib`（fontconfig/fonts/dummy `libawt_xawt.so`）；
+3. 将交叉编译的 `libfreetype.so` 和 Pojav 的 `jre_override/lib`（fontconfig/fonts/dummy `libawt_xawt.so`）覆盖到生成的 JRE；
 4. `llvm-strip --strip-unneeded` 所有 `.so`；
-5. `termux-elf-cleaner --api-level 21`：去掉 API 21 不接受的 `DT_RPATH`、
+5. 仅对生成的 JRE 中 ELF 文件运行 `termux-elf-cleaner --api-level 21`：去掉 API 21 不接受的 `DT_RPATH`、
    `GNU_HASH`、`VERDEF`、`VERNEED`；
 6. 断言 `release` 含 `JAVA_VERSION`/`OS_ARCH`（Pojav 的 MultiRTUtils 依赖）；
 7. 生成 `tar.xz` 与 `SHA256SUMS.txt`。
